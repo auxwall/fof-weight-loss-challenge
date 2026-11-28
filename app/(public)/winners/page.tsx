@@ -33,6 +33,10 @@ export default async function PublicWinnersTvPage() {
       where: {
         status: { not: "DISQUALIFIED" },
         disqualifiedAt: null,
+        AND: [
+          { weighIns: { some: { type: "DAY_1" } } },
+          { weighIns: { some: { type: "FINAL" } } },
+        ],
       },
       include: {
         registeredBranch: true,
@@ -100,12 +104,17 @@ export default async function PublicWinnersTvPage() {
   const officialWinnerUserIds = new Set<string>();
 
   for (const w of validOfficialWinners) {
+    const day1 = w.user.weighIns.find((wi) => wi.type === "DAY_1");
+    const finalW = w.user.weighIns.find((wi) => wi.type === "FINAL");
     winnersMap[w.position] = {
       position: w.position,
+      userId: w.userId,
       name: w.user.name,
       prizeAed: w.prizeAed,
       kgLost: Number(w.kgLost),
       branchLabel: w.user.registeredBranch.label,
+      day1WeightKg: day1 ? Number(day1.weightKg) : undefined,
+      finalWeightKg: finalW ? Number(finalW.weightKg) : undefined,
     };
     officialWinnerUserIds.add(w.userId);
   }
@@ -142,7 +151,7 @@ export default async function PublicWinnersTvPage() {
 
     let nextRank = top10.length + 1;
     for (const cand of remainingCandidates) {
-      if (top10.length >= 10) break;
+      if (top10.length >= 100) break;
       top10.push({
         rank: nextRank++,
         userId: cand.userId,
@@ -157,7 +166,7 @@ export default async function PublicWinnersTvPage() {
     }
   } else {
     // If no official winners locked yet, directly rank top completed participants in leaderboard only
-    completedCandidates.slice(0, 10).forEach((c, idx) => {
+    completedCandidates.slice(0, 100).forEach((c, idx) => {
       const rank = idx + 1;
       top10.push({
         rank,

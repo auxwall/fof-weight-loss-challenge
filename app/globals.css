@@ -81,3 +81,36 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
+@keyframes winnerRevealPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8) translateY(24px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-winner-pop {
+  animation: winnerRevealPop 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tvMarqueeDown {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-tv-marquee {
+  animation: tvMarqueeDown var(--marquee-duration, 30s) linear infinite;
+  will-change: transform;
+}
+

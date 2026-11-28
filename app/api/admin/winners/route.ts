@@ -99,23 +99,103 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { winners } = body; // Array of { position: 1|2|3, userId: string }
-
-    if (!winners || !Array.isArray(winners)) {
-      return NextResponse.json({ error: "Winners list must be an array." }, { status: 400 });
-    }
-
     const prizeLookup: Record<number, number> = {
       1: 10000,
       2: 5000,
       3: 3000,
     };
 
+    // Broadcast live 5-second countdown to all connected /winners TV screens
+    if (body.action === "COUNTDOWN" && [1, 2, 3].includes(body.position)) {
+      try {
+        broadcastWinnersUpdate({
+          action: "REVEAL_COUNTDOWN",
+          position: body.position,
+          seconds: 5,
+          timestamp: Date.now(),
+        });
+      } catch (e) {
+        console.error("Failed to broadcast countdown:", e);
+      }
+      return NextResponse.json({ success: true });
+    }
+
+    // Broadcast popup close to all connected /winners TV screens
+    if (body.action === "CLOSE_POPUP") {
+      try {
+        broadcastWinnersUpdate({
+          action: "CLOSE_POPUP",
+          timestamp: Date.now(),
+        });
+      } catch (e) {
+        console.error("Failed to broadcast popup close:", e);
+      }
+      return NextResponse.json({ success: true });
+    }
+
+    // Single-position publish mode: { position: 1|2|3, userId: string }
+    if (typeof body.position === "number" && typeof body.userId === "string") {
+      const { position, userId } = body;
+      if (![1, 2, 3].includes(position)) {
+        return NextResponse.json({ error: "Invalid podium position." }, { status: 400 });
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { weighIns: true },
+      });
+      if (!user) {
+        return NextResponse.json({ error: "Participant not found." }, { status: 404 });
+      }
+
+      const day1 = user.weighIns.find((w) => w.type === "DAY_1");
+      const finalW = user.weighIns.find((w) => w.type === "FINAL");
+      const kgLost =
+        day1 && finalW
+          ? parseFloat((Number(day1.weightKg) - Number(finalW.weightKg)).toFixed(3))
+          : 0;
+
+      const [, winnerRecord] = await prisma.$transaction([
+        prisma.winner.deleteMany({
+          where: { OR: [{ position }, { userId }] },
+        }),
+        prisma.winner.create({
+          data: {
+            userId,
+            position,
+            prizeAed: prizeLookup[position] || 0,
+            kgLost,
+          },
+        }),
+      ]);
+
+      try {
+        broadcastWinnersUpdate({
+          action: "WINNERS_UPDATED",
+          revealedPosition: position,
+          timestamp: Date.now(),
+        });
+      } catch (e) {
+        console.error("Failed to broadcast winners update:", e);
+      }
+
+      return NextResponse.json({ success: true, winner: winnerRecord });
+    }
+
+    const { winners } = body; // Array of { position: 1|2|3, userId: string }
+
+    if (!winners || !Array.isArray(winners)) {
+      return NextResponse.json({ error: "Winners list must be an array." }, { status: 400 });
+    }
+
     // If empty array, clear all winners in database
     if (winners.length === 0) {
       await prisma.winner.deleteMany({});
       try {
-        broadcastWinnersUpdate({ action: "WINNERS_UPDATED", timestamp: Date.now() });
+        broadcastWinnersUpdate({
+          action: "WINNERS_UPDATED",
+          timestamp: Date.now(),
+        });
       } catch (e) {
         console.error("Failed to broadcast winners update:", e);
       }

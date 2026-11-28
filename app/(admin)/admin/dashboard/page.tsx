@@ -46,7 +46,7 @@ export default async function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Link href="/admin/winners" className="py-2.5 px-4 rounded-xl bg-gymRed hover:bg-gymRed-hover text-white text-xs font-bold uppercase tracking-wider shadow-red-glow flex items-center gap-2 transition-all" >
+            <Link href="/admin/winners?view=list" className="py-2.5 px-4 rounded-xl bg-gymRed hover:bg-gymRed-hover text-white text-xs font-bold uppercase tracking-wider shadow-red-glow flex items-center gap-2 transition-all" >
               <Trophy className="w-4 h-4" />
               <span>Select Winners</span>
             </Link>
